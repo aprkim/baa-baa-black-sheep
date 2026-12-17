@@ -6,7 +6,8 @@ _Last updated: 2026-12-17_
 
 - Finish TestFlight: Archive + TestFlight Internal Testing post-action on the Default workflow, then install Baa Baa from TestFlight.
 - Try it with her (~10 questions) and report how well it understood her. This clears the step 3 STOP.
-- Later (step 4): deploy the Worker in Cloudflare and add the Claude API key as a Worker secret (Claude will walk through it).
+- File the OpenAI Zero Data Retention request under Liha LLC (openai.com/contact-sales), then wait for approval.
+- After approval: turn ZDR on in the OpenAI dashboard, deploy the Worker, add OPENAI_API_KEY + APP_TOKEN secrets (Claude walks through it).
 
 ## Step 1: Repo skeleton (done)
 
@@ -35,6 +36,8 @@ AI answers + child memory:
 - [x] Hands-free conversation loop (tap once, then just talk)
 - [x] Cloudflare Worker code: key in secrets only, app token, daily limit, keeps nothing (`worker/`)
 - [x] App calls the Worker: parent setup screen (gear) stores Worker address, app password and her name in Keychain; name swapped for `{child}` before sending; last 10 Q&A kept in memory for follow-ups (not saved to disk yet)
+- [x] OpenAI live voice: Worker relay (`/realtime`) + app client, both switched OFF until ZDR
+- [ ] OpenAI ZDR approved (needs April)
 - [ ] Worker deployed + secrets set (needs April)
 - [ ] Answers: 2–3 sentences for a 4-year-old + ONE off-screen follow-up; says it's an AI if asked; "I don't know" when unsure; never "your friend"
 - [ ] Scary/medical/grown-up topics: gentle, honest, short, then "let's ask Mom or Dad"

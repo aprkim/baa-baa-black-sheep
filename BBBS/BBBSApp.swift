@@ -4,7 +4,11 @@ import SwiftUI
 struct BBBSApp: App {
     var body: some Scene {
         WindowGroup {
-            SpeechTestView()
+            if AppConfig.useRealtimeVoice {
+                RealtimeTestView()
+            } else {
+                SpeechTestView()
+            }
         }
     }
 }

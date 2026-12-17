@@ -9,6 +9,8 @@ enabled = false
 
 [vars]
 DAILY_LIMIT = "150"
+# OpenAI live voice stays OFF until OpenAI approves Zero Data Retention.
+REALTIME_ENABLED = "false"
 
 # Daily request counter. Stores only a number per day, never questions or answers.
 [[durable_objects.bindings]]
@@ -21,4 +23,5 @@ new_sqlite_classes = ["DailyCounter"]
 
 # Secrets (set in the Cloudflare dashboard, never in this repo):
 #   ANTHROPIC_API_KEY  - Claude API key
+#   OPENAI_API_KEY     - OpenAI key (only needed once REALTIME_ENABLED is true)
 #   APP_TOKEN          - shared secret the app sends in the X-App-Token header

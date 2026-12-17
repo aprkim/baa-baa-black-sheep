@@ -1,10 +1,13 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { DurableObject } from "cloudflare:workers";
 import { SYSTEM_PROMPT } from "./prompt";
+import { relayRealtime } from "./realtime";
 
 export interface Env {
   ANTHROPIC_API_KEY: string;
+  OPENAI_API_KEY: string;
   APP_TOKEN: string;
+  REALTIME_ENABLED: string;
   DAILY_LIMIT: string;
   COUNTER: DurableObjectNamespace<DailyCounter>;
 }
@@ -78,17 +81,30 @@ function buildUserMessage(req: AnswerRequest): string {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
-    if (request.method !== "POST" || url.pathname !== "/answer") {
+    const isAnswer = request.method === "POST" && url.pathname === "/answer";
+    const isRealtime = request.method === "GET" && url.pathname === "/realtime";
+    if (!isAnswer && !isRealtime) {
       return json({ error: "not_found" }, 404);
     }
     if (!sameToken(request.headers.get("x-app-token") ?? "", env.APP_TOKEN ?? "")) {
       return json({ error: "unauthorized" }, 401);
+    }
+    if (isRealtime) {
+      // Off until OpenAI approves Zero Data Retention (see CLAUDE.md).
+      if (env.REALTIME_ENABLED !== "true" || !env.OPENAI_API_KEY) {
+        return json({ error: "realtime_disabled" }, 403);
+      }
+      if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
+        return json({ error: "expected_websocket" }, 426);
+      }
     }
 
     const day = new Date().toISOString().slice(0, 10);
     const counter = env.COUNTER.get(env.COUNTER.idFromName("global"));
     const allowed = await counter.hit(day, Number(env.DAILY_LIMIT) || 150);
     if (!allowed) return json({ error: "daily_limit" }, 429);
+
+    if (isRealtime) return relayRealtime(env.OPENAI_API_KEY);
 
     let body: AnswerRequest;
     try {

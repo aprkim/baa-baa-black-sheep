@@ -13,4 +13,11 @@ enum AppConfig {
 
     /// Hands-free conversation ends after this many turns, so it never keeps her chatting.
     static let maxTurns = 6
+
+    /// Live OpenAI voice. Keep FALSE until OpenAI approves Zero Data Retention
+    /// for the org (and REALTIME_ENABLED is set to "true" in the Worker).
+    static let useRealtimeVoice = false
+
+    /// Live voice ends after this many seconds with nobody talking.
+    static let realtimeQuietSeconds: Double = 25
 }

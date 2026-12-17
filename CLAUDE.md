@@ -17,7 +17,7 @@ Private, family only. No accounts, payments, audio recordings, or App Store rele
 
 1. Large Home Screen widget showing an **original** black sheep. One tap opens the app and it starts listening right away.
 2. One full-screen sheep with sleeping, listening, thinking and talking states. No text or menus for the child.
-3. Apple's built-in speech recognition (`Speech`) and text-to-speech (`AVSpeechSynthesizer`). English first; the language is one setting (`AppConfig.languageCode`).
+3. Apple's built-in speech recognition (`Speech`, on-device when supported) and text-to-speech (`AVSpeechSynthesizer`). English first; the language is one setting (`AppConfig.languageCode`). **Hands-free:** tap once, then she just talks; it listens again after each answer and stops when she goes quiet or after a few turns (April, 2026-12-17: tapping per question won't work for a 4-year-old).
 4. Answers: 2–3 short sentences for a 4-year-old, then ONE follow-up that sends her off the screen ("Can you find the moon tonight?"). Never push her to keep chatting.
 5. Save question, answer, date and auto category as text **on the device only**. Never save audio. Show them on a simple page behind a parent gate.
 6. Child memory (spec below).
@@ -42,6 +42,10 @@ Do not start a step until the STOP before it is cleared by April.
 - The app calls the AI through a small **Cloudflare Worker**. The API key lives only in Worker secrets, never in the app or repo.
 - Protect the Worker so strangers can't use it (shared secret header from the app at minimum) and add a daily request limit.
 - Before choosing a provider, check its current official rules on apps for children under 13 and show April the source.
+- Provider check (2026-12-17):
+  - **Anthropic (Claude), chosen for answers:** [guidelines for organizations serving minors](https://support.claude.com/en/articles/9307344-responsible-use-of-anthropic-s-models-guidelines-for-organizations-serving-minors) require safeguards (content filtering, AI disclosure, COPPA compliance), no special retention approval. Only text is sent; her voice stays on the phone.
+  - **OpenAI Realtime voice: on hold.** OpenAI's [under-18 guidance](https://developers.openai.com/api/docs/guides/safety-checks/under-18-api-guidance) says not to process personal data of children under 13 without Zero Data Retention, which needs sales approval ([your data](https://developers.openai.com/api/docs/guides/your-data)). Don't switch her live voice to OpenAI unless April confirms ZDR is approved.
+- The Worker lives in `worker/` (Cloudflare Workers, TypeScript). `POST /answer` with header `X-App-Token`; body `{question, note}`; returns the answer JSON below. Model `claude-opus-5-5`, effort `low`, server-side refusal fallback on.
 - Never send her name, school or location.
 
 ## Safety

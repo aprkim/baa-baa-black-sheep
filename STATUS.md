@@ -4,17 +4,18 @@ _Last updated: 2026-12-17_
 
 ## Needs April
 
-- Review and merge the docs PR and the steps 1–2 PR.
-- Connect Xcode Cloud + TestFlight on the Mac (steps in `docs/xcode-cloud-setup.md`), install the test app, and try it with her.
-- Then report: how well did it understand her? (This clears the step 3 STOP.)
+- Finish TestFlight: Archive + TestFlight Internal Testing post-action on the Default workflow, then install Baa Baa from TestFlight.
+- Try it with her (~10 questions) and report how well it understood her. This clears the step 3 STOP.
 
-## Step 1: Repo skeleton (in review)
+## Step 1: Repo skeleton (done)
 
 - [x] `BBBS.xcodeproj` with shared scheme `BBBS`, bundle ID `com.lihallc.bbbs`, iOS 17+
 - [x] Placeholder app icon (original black sheep)
-- [ ] Xcode Cloud build passes (not verified until it does)
+- [x] Xcode Cloud build passes (Build 1, commit 9907b95, Xcode 27.3, 2026-12-17)
+- [x] Team set: Liha LLC
+- [x] App Store Connect record "Baa Baa Black Sheep Q&A", internal TestFlight group "family"
 
-## Step 2: Bare speech test app (in review)
+## Step 2: Bare speech test app (merged; waiting on TestFlight install)
 
 - [x] Tap, listen with Apple speech recognition (on-device when supported), show what it heard, read it back
 - [x] Language in one place: `AppConfig.languageCode`

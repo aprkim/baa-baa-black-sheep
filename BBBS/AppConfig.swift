@@ -10,4 +10,7 @@ enum AppConfig {
 
     /// How long to wait for her to start talking before giving up.
     static let startTimeout: Double = 8.0
+
+    /// Hands-free conversation ends after this many turns, so it never keeps her chatting.
+    static let maxTurns = 6
 }

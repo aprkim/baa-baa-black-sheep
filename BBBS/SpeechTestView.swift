@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// Step 2 test screen (for the parent, not the final child UI):
-/// tap, talk, see what it heard, hear it read back.
-/// Transcripts are kept in memory for this run only and never saved.
+/// Test screen (for the parent, not the final child UI).
+/// Tap once to start a hands-free conversation: she talks, it reads back what it heard,
+/// then listens again on its own. It stops when she goes quiet, after a few turns,
+/// or when you tap Stop. Transcripts are kept in memory for this run only and never saved.
 struct SpeechTestView: View {
     @StateObject private var listener = SpeechListener()
     @StateObject private var speaker = Speaker()
     @State private var heard: [String] = []
-
-    private var isListening: Bool { listener.state == .listening }
+    @State private var inConversation = false
+    @State private var turns = 0
 
     var body: some View {
         VStack(spacing: 20) {
@@ -18,17 +19,16 @@ struct SpeechTestView: View {
 
             Button(action: tap) {
                 Circle()
-                    .fill(isListening ? Color.red : Color.black)
+                    .fill(inConversation ? Color.red : Color.black)
                     .frame(width: 220, height: 220)
                     .overlay(
-                        Text(isListening ? "Done" : "Tap")
+                        Text(inConversation ? "Stop" : "Tap")
                             .font(.largeTitle.bold())
                             .foregroundStyle(.white)
                     )
             }
             .buttonStyle(.plain)
-            .disabled(speaker.isSpeaking)
-            .accessibilityLabel(isListening ? "Stop listening" : "Start listening")
+            .accessibilityLabel(inConversation ? "Stop talking" : "Start talking")
 
             Text(listener.transcript.isEmpty ? " " : listener.transcript)
                 .font(.title3)
@@ -59,32 +59,54 @@ struct SpeechTestView: View {
 
     private var statusText: String {
         if speaker.isSpeaking { return "Talking…" }
-        switch listener.state {
-        case .listening: return "Listening…"
-        case .idle, .problem: return "Tap and ask a question"
-        }
+        if listener.state == .listening { return "Listening… just talk" }
+        return inConversation ? "One moment…" : "Tap once, then just talk"
     }
 
     private func tap() {
-        if isListening {
-            listener.finish()
-            return
+        if inConversation {
+            endConversation()
+        } else {
+            inConversation = true
+            turns = 0
+            listen()
         }
+    }
+
+    private func listen() {
         Task {
             await listener.start { text in
                 handleHeard(text)
             }
+            if case .problem = listener.state {
+                inConversation = false
+            }
         }
     }
 
+    private func endConversation() {
+        inConversation = false
+        listener.cancel()
+        speaker.stop()
+    }
+
     private func handleHeard(_ text: String) {
+        guard inConversation else { return }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            speaker.say("I didn't hear anything. Try again!")
+            // She went quiet: end the conversation instead of nudging her to keep talking.
+            inConversation = false
             return
         }
         heard.append(trimmed)
-        speaker.say("I heard: \(trimmed)")
+        turns += 1
+        speaker.say("I heard: \(trimmed)") {
+            if inConversation && turns < AppConfig.maxTurns {
+                listen()
+            } else {
+                inConversation = false
+            }
+        }
     }
 }
 

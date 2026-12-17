@@ -73,6 +73,13 @@ final class SpeechListener: ObservableObject {
         callback?(text)
     }
 
+    /// Stop listening without handing anything back (used when the parent ends the conversation).
+    func cancel() {
+        guard state == .listening else { return }
+        cleanUp()
+        state = .idle
+    }
+
     // MARK: - Private
 
     private func handle(text: String?, done: Bool) {

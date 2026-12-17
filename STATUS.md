@@ -6,6 +6,7 @@ _Last updated: 2026-12-17_
 
 - Finish TestFlight: Archive + TestFlight Internal Testing post-action on the Default workflow, then install Baa Baa from TestFlight.
 - Try it with her (~10 questions) and report how well it understood her. This clears the step 3 STOP.
+- Later (step 4): deploy the Worker in Cloudflare and add the Claude API key as a Worker secret (Claude will walk through it).
 
 ## Step 1: Repo skeleton (done)
 
@@ -30,8 +31,10 @@ Waiting for April's report on how well recognition understood her.
 ## Step 4: AI answers + memory, then sheep, widget, parent page (not started)
 
 AI answers + child memory:
-- [ ] Check AI provider's official rules for apps used by children under 13; show April the source
-- [ ] Cloudflare Worker: key in secrets only, protected from strangers, daily limit, keeps nothing
+- [x] Check AI provider's official rules for apps used by children under 13; show April the source (Claude chosen; OpenAI voice on hold pending ZDR)
+- [x] Hands-free conversation loop (tap once, then just talk)
+- [x] Cloudflare Worker code: key in secrets only, app token, daily limit, keeps nothing (`worker/`)
+- [ ] Worker deployed + secrets set (needs April)
 - [ ] Answers: 2–3 sentences for a 4-year-old + ONE off-screen follow-up; says it's an AI if asked; "I don't know" when unsure; never "your friend"
 - [ ] Scary/medical/grown-up topics: gentle, honest, short, then "let's ask Mom or Dad"
 - [ ] Save question, answer, date, auto category on device only

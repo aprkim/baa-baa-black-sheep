@@ -10,12 +10,27 @@ struct SpeechTestView: View {
     @State private var heard: [String] = []
     @State private var inConversation = false
     @State private var turns = 0
+    @State private var thinking = false
+    @State private var recent: [RecentItem] = []
+    @State private var showSetup = false
 
     var body: some View {
         VStack(spacing: 20) {
+            HStack {
+                Spacer()
+                Button {
+                    endConversation()
+                    showSetup = true
+                } label: {
+                    Image(systemName: "gearshape")
+                        .font(.title2)
+                }
+                .accessibilityLabel("Parent setup")
+            }
+            .padding(.horizontal)
+
             Text(statusText)
                 .font(.title2.weight(.semibold))
-                .padding(.top, 24)
 
             Button(action: tap) {
                 Circle()
@@ -55,10 +70,14 @@ struct SpeechTestView: View {
             }
             .listStyle(.insetGrouped)
         }
+        .sheet(isPresented: $showSetup) {
+            ParentSetupView()
+        }
     }
 
     private var statusText: String {
         if speaker.isSpeaking { return "Talking…" }
+        if thinking { return "Thinking…" }
         if listener.state == .listening { return "Listening… just talk" }
         return inConversation ? "One moment…" : "Tap once, then just talk"
     }
@@ -86,6 +105,7 @@ struct SpeechTestView: View {
 
     private func endConversation() {
         inConversation = false
+        thinking = false
         listener.cancel()
         speaker.stop()
     }
@@ -100,12 +120,39 @@ struct SpeechTestView: View {
         }
         heard.append(trimmed)
         turns += 1
-        speaker.say("I heard: \(trimmed)") {
-            if inConversation && turns < AppConfig.maxTurns {
-                listen()
-            } else {
-                inConversation = false
+
+        guard LocalSecrets.isWorkerConfigured else {
+            // No answer server yet: just read back what it heard.
+            speaker.say("I heard: \(trimmed)") { continueOrEnd() }
+            return
+        }
+
+        thinking = true
+        Task {
+            let question = Privacy.removeName(from: trimmed)
+            let spoken: String
+            do {
+                let reply = try await AnswerClient.ask(question, recent: recent)
+                recent.append(RecentItem(question: question, answer: reply.answer))
+                if recent.count > 10 { recent.removeFirst(recent.count - 10) }
+                spoken = Privacy.fillName(in: "\(reply.answer) \(reply.followUp)")
+            } catch AnswerError.dailyLimit {
+                spoken = "The sheep is sleepy now. Let's talk again tomorrow."
+            } catch {
+                spoken = "Hmm, I can't think of an answer right now. Let's ask Mom or Dad."
             }
+            thinking = false
+            guard inConversation else { return }
+            heard.append("🐑 " + spoken)
+            speaker.say(spoken) { continueOrEnd() }
+        }
+    }
+
+    private func continueOrEnd() {
+        if inConversation && turns < AppConfig.maxTurns {
+            listen()
+        } else {
+            inConversation = false
         }
     }
 }

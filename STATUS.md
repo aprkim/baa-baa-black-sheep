@@ -34,6 +34,7 @@ AI answers + child memory:
 - [x] Check AI provider's official rules for apps used by children under 13; show April the source (Claude chosen; OpenAI voice on hold pending ZDR)
 - [x] Hands-free conversation loop (tap once, then just talk)
 - [x] Cloudflare Worker code: key in secrets only, app token, daily limit, keeps nothing (`worker/`)
+- [x] App calls the Worker: parent setup screen (gear) stores Worker address, app password and her name in Keychain; name swapped for `{child}` before sending; last 10 Q&A kept in memory for follow-ups (not saved to disk yet)
 - [ ] Worker deployed + secrets set (needs April)
 - [ ] Answers: 2–3 sentences for a 4-year-old + ONE off-screen follow-up; says it's an AI if asked; "I don't know" when unsure; never "your friend"
 - [ ] Scary/medical/grown-up topics: gentle, honest, short, then "let's ask Mom or Dad"

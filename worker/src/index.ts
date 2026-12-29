@@ -86,12 +86,21 @@ export default {
     if (!isAnswer && !isRealtime) {
       return json({ error: "not_found" }, 404);
     }
-    if (!sameToken(request.headers.get("x-app-token") ?? "", env.APP_TOKEN ?? "")) {
+    // Secrets pasted into Cloudflare can carry an invisible space or line break. The app
+    // trims what is typed there, so trim here too or the two can never match.
+    const appToken = (env.APP_TOKEN ?? "").trim();
+    const openAIKey = (env.OPENAI_API_KEY ?? "").trim();
+    if (!appToken) {
+      // Not the same as a wrong password: the secret isn't reaching this Worker at all.
+      console.error("app_token_missing");
+      return json({ error: "app_token_missing" }, 403);
+    }
+    if (!sameToken((request.headers.get("x-app-token") ?? "").trim(), appToken)) {
       return json({ error: "unauthorized" }, 401);
     }
     if (isRealtime) {
       // Parent-speaks mode only until OpenAI approves Zero Data Retention (see CLAUDE.md).
-      if (env.REALTIME_ENABLED !== "true" || !env.OPENAI_API_KEY) {
+      if (env.REALTIME_ENABLED !== "true" || !openAIKey) {
         return json({ error: "realtime_disabled" }, 403);
       }
       if (request.headers.get("upgrade")?.toLowerCase() !== "websocket") {
@@ -104,7 +113,7 @@ export default {
     const allowed = await counter.hit(day, Number(env.DAILY_LIMIT) || 150);
     if (!allowed) return json({ error: "daily_limit" }, 429);
 
-    if (isRealtime) return relayRealtime(env.OPENAI_API_KEY);
+    if (isRealtime) return relayRealtime(openAIKey);
 
     let body: AnswerRequest;
     try {
@@ -116,7 +125,7 @@ export default {
       return json({ error: "missing_question" }, 400);
     }
 
-    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const client = new Anthropic({ apiKey: (env.ANTHROPIC_API_KEY ?? "").trim() });
     try {
       const response = await client.beta.messages.create({
         model: "claude-opus-5-5",

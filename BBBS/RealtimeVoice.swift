@@ -1,12 +1,14 @@
 import AVFoundation
 
 /// Hands-free live voice through our Worker's relay to OpenAI Realtime.
-/// OFF unless `AppConfig.useRealtimeVoice` is true (only after OpenAI approves
-/// Zero Data Retention). Audio is streamed, never written to disk.
+/// Parent-speaks mode: a grown-up asks, the child listens. The child must not talk to it
+/// until OpenAI approves Zero Data Retention. The open mic streams everything it hears,
+/// so it only starts on a tap and closes after a short silence.
+/// Audio is streamed, never written to disk.
 @MainActor
 final class RealtimeVoice: ObservableObject {
     enum State: Equatable {
-        case idle, connecting, listening, talking
+        case idle, connecting, listening, thinking, talking
         case problem(String)
     }
 
@@ -20,6 +22,13 @@ final class RealtimeVoice: ObservableObject {
     private let sendFormat = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 24_000,
                                            channels: 1, interleaved: true)!
     private var quietTask: Task<Void, Never>?
+    private var connectTask: Task<Void, Never>?
+    /// Answer audio queued but not yet heard. The server sends audio faster than it plays.
+    private var pendingBuffers = 0
+    /// Bumped whenever playback is cut off, so late callbacks from old audio are ignored.
+    private var playbackRound = 0
+    /// After an interruption, drop leftover audio of the old answer until the next one begins.
+    private var ignoreAudio = false
 
     var isActive: Bool {
         switch state {
@@ -30,6 +39,7 @@ final class RealtimeVoice: ObservableObject {
 
     func start() async {
         guard !isActive else { return }
+        state = .connecting
         guard await AVAudioApplication.requestRecordPermission() else {
             state = .problem("The microphone is off. Turn it on in Settings > Baa Baa.")
             return
@@ -39,33 +49,54 @@ final class RealtimeVoice: ObservableObject {
             return
         }
 
-        state = .connecting
+        guard state == .connecting else { return } // ended while the permission prompt was up
         var request = URLRequest(url: url)
         request.setValue(LocalSecrets.get(.appToken), forHTTPHeaderField: "X-App-Token")
         let task = URLSession.shared.webSocketTask(with: request)
         socket = task
         task.resume()
-        receiveNext()
+        receiveNext(on: task)
 
+        // The microphone opens only once the server confirms the kid-safe session (`session.updated`).
+        connectTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: 10_000_000_000)
+            guard !Task.isCancelled else { return }
+            self?.fail("Couldn't connect. Check the internet and try again.")
+        }
+    }
+
+    private func openMicrophone() {
+        guard state == .connecting else { return }
+        ignoreAudio = false
+        connectTask?.cancel()
+        connectTask = nil
         do {
             try startAudio()
         } catch {
-            stop()
-            state = .problem("Couldn't start the microphone: \(error.localizedDescription)")
+            fail("Couldn't start the microphone: \(error.localizedDescription)")
             return
         }
         state = .listening
         endAfterQuiet()
     }
 
+    private func fail(_ message: String) {
+        stop()
+        state = .problem(message)
+    }
+
     func stop() {
         quietTask?.cancel()
         quietTask = nil
+        connectTask?.cancel()
+        connectTask = nil
         socket?.cancel(with: .normalClosure, reason: nil)
         socket = nil
-        if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
-        player.stop()
+        if player.engine != nil { // audio was set up; a failed connection never gets that far
+            if engine.isRunning { engine.stop() }
+            engine.inputNode.removeTap(onBus: 0)
+            cutOffPlayback()
+        }
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         state = .idle
     }
@@ -114,7 +145,26 @@ final class RealtimeVoice: ObservableObject {
                 channel[i] = Float(sample) / 32_768
             }
         }
-        player.scheduleBuffer(buffer, completionHandler: nil)
+        pendingBuffers += 1
+        let round = playbackRound
+        Self.schedule(buffer, on: player) { [weak self] in
+            Task { @MainActor in self?.bufferPlayed(round: round) }
+        }
+    }
+
+    private func bufferPlayed(round: Int) {
+        guard round == playbackRound else { return }
+        pendingBuffers -= 1
+        if pendingBuffers == 0, state == .talking {
+            state = .listening
+            endAfterQuiet()
+        }
+    }
+
+    private func cutOffPlayback() {
+        playbackRound += 1
+        pendingBuffers = 0
+        player.stop()
     }
 
     // MARK: - Socket
@@ -126,17 +176,16 @@ final class RealtimeVoice: ObservableObject {
         socket.send(.string(text)) { _ in }
     }
 
-    private func receiveNext() {
-        socket?.receive { [weak self] result in
+    private func receiveNext(on task: URLSessionWebSocketTask) {
+        task.receive { [weak self] result in
             Task { @MainActor in
-                guard let self, self.socket != nil else { return }
+                guard let self, self.socket === task else { return }
                 switch result {
                 case .failure:
-                    self.stop()
-                    self.state = .problem("The connection ended.")
+                    self.fail(Self.connectionMessage(status: (task.response as? HTTPURLResponse)?.statusCode))
                 case .success(let message):
                     if case .string(let text) = message { self.handle(text) }
-                    self.receiveNext()
+                    self.receiveNext(on: task)
                 }
             }
         }
@@ -147,33 +196,70 @@ final class RealtimeVoice: ObservableObject {
               let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let type = event["type"] as? String else { return }
         switch type {
+        case "session.updated":
+            openMicrophone()
+        case "error":
+            // Mid-conversation errors are usually harmless; before the mic opens they are fatal.
+            if state == .connecting {
+                let code = (event["error"] as? [String: Any])?["code"] as? String
+                fail("OpenAI refused the connection (\(code ?? "unknown")).")
+            }
+        case "response.created":
+            ignoreAudio = false
         case "response.output_audio.delta":
+            guard !ignoreAudio, audioStillRunning() else { return }
             if let delta = event["delta"] as? String, let audio = Data(base64Encoded: delta) {
-                play(audio)
+                quietTask?.cancel() // silence is counted from the end of the answer
                 state = .talking
-                endAfterQuiet()
+                play(audio)
             }
         case "input_audio_buffer.speech_started":
-            // She started talking: stop the sheep mid-sentence so she can interrupt.
-            player.stop()
+            // Someone started talking: stop the sheep mid-sentence so they can interrupt.
+            guard audioStillRunning() else { return }
+            ignoreAudio = true
+            cutOffPlayback()
             player.play()
             state = .listening
+            quietTask?.cancel()
+        case "input_audio_buffer.speech_stopped":
+            state = .thinking
             endAfterQuiet()
         case "response.done":
-            state = .listening
-            endAfterQuiet()
+            // Usually still playing; `bufferPlayed` switches back to listening at the real end.
+            if pendingBuffers == 0, state != .listening {
+                state = .listening
+                endAfterQuiet()
+            }
         default:
             break
         }
     }
 
-    /// End the conversation when nobody has spoken for a while, instead of nudging her to keep chatting.
+    /// iOS stops the audio engine when headphones connect or disconnect. End cleanly instead of going deaf.
+    private func audioStillRunning() -> Bool {
+        if engine.isRunning { return true }
+        fail("The sound output changed. Tap to start again.")
+        return false
+    }
+
+    /// End the conversation when nobody has spoken for a while, so the mic never stays open.
     private func endAfterQuiet() {
         quietTask?.cancel()
         quietTask = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(AppConfig.realtimeQuietSeconds * 1_000_000_000))
             guard !Task.isCancelled else { return }
             self?.stop()
+        }
+    }
+
+    private static func connectionMessage(status: Int?) -> String {
+        switch status {
+        case 401: return "The app password doesn't match the one in Cloudflare (gear button)."
+        case 403: return "Live voice is off on the server, or the OpenAI key is missing in Cloudflare."
+        case 404: return "The answer server address looks wrong (gear button)."
+        case 429: return "The daily limit is used up. Try again tomorrow."
+        case 502: return "OpenAI didn't accept the connection. Check the OpenAI key and billing."
+        default: return "The connection ended."
         }
     }
 
@@ -184,6 +270,14 @@ final class RealtimeVoice: ObservableObject {
         let base = components.path.hasSuffix("/") ? String(components.path.dropLast()) : components.path
         components.path = base + "/realtime"
         return components.url
+    }
+
+    // These run their closures on audio threads, so they are kept outside the main actor on purpose.
+
+    private nonisolated static func schedule(_ buffer: AVAudioPCMBuffer,
+                                             on player: AVAudioPlayerNode,
+                                             played: @escaping @Sendable () -> Void) {
+        player.scheduleBuffer(buffer, completionCallbackType: .dataPlayedBack) { _ in played() }
     }
 
     private nonisolated static func installTap(on input: AVAudioInputNode,

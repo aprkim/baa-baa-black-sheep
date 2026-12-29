@@ -1,13 +1,13 @@
 # STATUS.md
 
-_Last updated: 2026-12-17_
+_Last updated: 2026-12-29_
 
 ## Needs April
 
 - Finish TestFlight: Archive + TestFlight Internal Testing post-action on the Default workflow, then install Baa Baa from TestFlight.
 - Try it with her (~10 questions) and report how well it understood her. This clears the step 3 STOP.
-- File the OpenAI Zero Data Retention request under Liha LLC (openai.com/contact-sales), then wait for approval.
-- After approval: turn ZDR on in the OpenAI dashboard, deploy the Worker, add OPENAI_API_KEY + APP_TOKEN secrets (Claude walks through it).
+- Live voice, parent-speaks mode: deploy the Worker, add OPENAI_API_KEY + APP_TOKEN secrets, enter address + app password in the app (Claude walks through it, one step at a time).
+- OpenAI Zero Data Retention: requested 2026-12-17, not approved yet. Until then only April talks to the live voice; the child listens.
 
 ## Step 1: Repo skeleton (done)
 
@@ -36,7 +36,7 @@ AI answers + child memory:
 - [x] Hands-free conversation loop (tap once, then just talk)
 - [x] Cloudflare Worker code: key in secrets only, app token, daily limit, keeps nothing (`worker/`)
 - [x] App calls the Worker: parent setup screen (gear) stores Worker address, app password and her name in Keychain; name swapped for `{child}` before sending; last 10 Q&A kept in memory for follow-ups (not saved to disk yet)
-- [x] OpenAI live voice: Worker relay (`/realtime`) + app client, both switched OFF until ZDR
+- [x] OpenAI live voice: Worker relay (`/realtime`) + app client, back-and-forth, ON in parent-speaks mode (2026-12-29; not yet tried on a phone)
 - [ ] OpenAI ZDR approved (needs April)
 - [ ] Worker deployed + secrets set (needs April)
 - [ ] Answers: 2–3 sentences for a 4-year-old + ONE off-screen follow-up; says it's an AI if asked; "I don't know" when unsure; never "your friend"

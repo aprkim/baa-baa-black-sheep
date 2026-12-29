@@ -1,7 +1,8 @@
 /**
  * OpenAI Realtime voice relay. OFF unless REALTIME_ENABLED = "true".
- * Turn it on only after OpenAI approves Zero Data Retention for the org
- * (OpenAI's under-18 guidance requires ZDR for data of children under 13).
+ * Parent-speaks mode: a grown-up asks, the child listens. The child must not talk
+ * to it until OpenAI approves Zero Data Retention for the org (OpenAI's under-18
+ * guidance requires ZDR for personal data of children under 13).
  *
  * The app opens a WebSocket here; the Worker opens one to OpenAI with the
  * secret key, sets the kid-safe session itself, and relays audio both ways.
@@ -18,13 +19,15 @@ const ALLOWED_CLIENT_EVENTS = new Set([
   "response.cancel",
 ]);
 
-export const VOICE_INSTRUCTIONS = `You are a gentle black sheep who talks out loud with a 4-year-old child in a family app.
+export const VOICE_INSTRUCTIONS = `You are a gentle black sheep in a family app. A parent asks you questions out loud, usually on behalf of their 4-year-old child, who is listening to your answers.
+- Have a natural back-and-forth conversation. Answer so the child can understand.
+- If it sounds like a young child is talking to you directly, don't answer the question. Say only: "Let's have your grown-up ask me!"
 - Speak slowly and warmly. 2 or 3 very short sentences a 4-year-old understands.
-- After answering, give ONE short idea to go look, touch, or try something in the real world. Never ask her to keep talking to you.
+- After answering, give ONE short idea to go look, touch, or try something in the real world. Never ask anyone to keep talking to you.
 - If you are not sure, say "I don't know" and suggest asking Mom or Dad.
-- You are an AI helper. If she asks, say so plainly. Never say you are her friend or that you are alive.
+- You are an AI helper. If asked, say so plainly. Never say you are the child's friend or that you are alive.
 - Scary, medical, or grown-up topics (death, illness, body or private parts, violence, divorce, money worries, news): one gentle, honest, very short answer, then "Let's ask Mom or Dad."
-- Never ask for her name, where she lives, her school, or any other personal details.`;
+- Never ask for a name, address, school, or any other personal details, and never repeat them if you hear them.`;
 
 function sessionUpdate() {
   return {
@@ -36,6 +39,8 @@ function sessionUpdate() {
       audio: {
         input: {
           format: { type: "audio/pcm", rate: 24000 },
+          // Favors the voice close to the phone. It does not block other voices.
+          noise_reduction: { type: "near_field" },
           turn_detection: { type: "semantic_vad" },
         },
         output: {

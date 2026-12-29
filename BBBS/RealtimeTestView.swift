@@ -6,7 +6,9 @@ import SwiftUI
 struct RealtimeTestView: View {
     @StateObject private var voice = RealtimeVoice()
     @State private var showSetup = false
+    @State private var glowing = false
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 24) {
@@ -28,10 +30,10 @@ struct RealtimeTestView: View {
             Label(micIsLive ? "Microphone is ON" : "Microphone is off",
                   systemImage: micIsLive ? "mic.fill" : "mic.slash")
                 .font(.headline)
-                .foregroundStyle(micIsLive ? .white : .secondary)
+                .foregroundStyle(micIsLive ? Palette.sun : Palette.ink.opacity(0.7))
                 .padding(.horizontal, 16)
                 .padding(.vertical, 8)
-                .background(micIsLive ? Color.red : Color.clear, in: Capsule())
+                .background(micIsLive ? Palette.ink : Color.clear, in: Capsule())
 
             Button {
                 if voice.isActive {
@@ -40,21 +42,27 @@ struct RealtimeTestView: View {
                     Task { await voice.start() }
                 }
             } label: {
+                // Black like the sheep when resting; a glowing sun while the microphone is on.
                 Circle()
-                    .fill(voice.isActive ? Color.red : Color.black)
+                    .fill(voice.isActive ? Palette.sun : Palette.ink)
                     .frame(width: 220, height: 220)
+                    .background {
+                        if micIsLive { glow }
+                    }
                     .overlay(
                         Text(voice.isActive ? "Stop" : "Tap")
                             .font(.largeTitle.bold())
-                            .foregroundStyle(.white)
+                            .foregroundStyle(voice.isActive ? Palette.ink : .white)
                     )
             }
             .buttonStyle(.plain)
+            .padding(.vertical, 16)
 
             if case .problem(let message) = voice.state {
                 Text(message)
-                    .foregroundStyle(.red)
                     .multilineTextAlignment(.center)
+                    .padding(12)
+                    .background(Palette.cream, in: RoundedRectangle(cornerRadius: 16))
                     .padding(.horizontal)
             }
             Spacer()
@@ -64,11 +72,17 @@ struct RealtimeTestView: View {
                     .font(.subheadline.weight(.semibold))
                 Text("While the microphone is on, everything it hears goes to OpenAI, including a child talking nearby. Please don't say names, school or address.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.center)
-            .padding()
+            .padding(.horizontal)
+            .padding(.top, 36)
+            .padding(.bottom, 12)
+            .frame(maxWidth: .infinity)
+            .background { hill }
         }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.sky.ignoresSafeArea())
+        .preferredColorScheme(.light) // the picture is a sunny day, also in dark mode
         .sheet(isPresented: $showSetup) { ParentSetupView() }
         .onChange(of: scenePhase) { _, phase in
             // Never keep listening once the app is off the screen.
@@ -85,6 +99,24 @@ struct RealtimeTestView: View {
         }
     }
 
+    /// Soft pulse that shows the microphone is live without an alarming color.
+    private var glow: some View {
+        Circle()
+            .fill(Palette.sun.opacity(0.45))
+            .scaleEffect(glowing ? 1.2 : 1.06)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 1.2).repeatForever(autoreverses: true)) { glowing = true }
+            }
+            .onDisappear { glowing = false }
+    }
+
+    private var hill: some View {
+        UnevenRoundedRectangle(topLeadingRadius: 48, topTrailingRadius: 48)
+            .fill(Palette.grass)
+            .ignoresSafeArea(edges: .bottom)
+    }
+
     private var micIsLive: Bool {
         voice.isActive && voice.state != .connecting
     }
@@ -98,4 +130,13 @@ struct RealtimeTestView: View {
         case .talking: return "Talking… you can interrupt"
         }
     }
+}
+
+/// Colors taken from the daytime app icon.
+private enum Palette {
+    static let sky = Color(red: 150 / 255, green: 210 / 255, blue: 245 / 255)
+    static let grass = Color(red: 110 / 255, green: 190 / 255, blue: 95 / 255)
+    static let sun = Color(red: 255 / 255, green: 214 / 255, blue: 70 / 255)
+    static let ink = Color(red: 20 / 255, green: 20 / 255, blue: 26 / 255)
+    static let cream = Color(red: 255 / 255, green: 249 / 255, blue: 232 / 255)
 }

@@ -90,7 +90,7 @@ export default {
       return json({ error: "unauthorized" }, 401);
     }
     if (isRealtime) {
-      // Off until OpenAI approves Zero Data Retention (see CLAUDE.md).
+      // Parent-speaks mode only until OpenAI approves Zero Data Retention (see CLAUDE.md).
       if (env.REALTIME_ENABLED !== "true" || !env.OPENAI_API_KEY) {
         return json({ error: "realtime_disabled" }, 403);
       }

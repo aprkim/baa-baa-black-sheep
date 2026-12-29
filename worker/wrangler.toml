@@ -3,6 +3,11 @@ main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
 
+# The app reaches the Worker at bbbs-worker.aprkim.workers.dev, so every deploy keeps
+# that address on. Preview URLs stay off: they would be extra public copies.
+workers_dev = true
+preview_urls = false
+
 # Privacy: no request/response logging. Workers Logs stay off.
 [observability]
 enabled = false

@@ -6,7 +6,7 @@ _Last updated: 2026-12-29_
 
 - Finish TestFlight: Archive + TestFlight Internal Testing post-action on the Default workflow, then install Baa Baa from TestFlight.
 - Try it with her (~10 questions) and report how well it understood her. This clears the step 3 STOP.
-- Live voice, parent-speaks mode: deploy the Worker, add OPENAI_API_KEY + APP_TOKEN secrets, enter address + app password in the app (Claude walks through it, one step at a time).
+- Live voice, parent-speaks mode: add OPENAI_API_KEY + APP_TOKEN secrets in Cloudflare (Worker is deployed, address is built into the app), enter the app password in the app (Claude walks through it, one step at a time).
 - OpenAI Zero Data Retention: requested 2026-12-17, not approved yet. Until then only April talks to the live voice; the child listens.
 
 ## Step 1: Repo skeleton (done)

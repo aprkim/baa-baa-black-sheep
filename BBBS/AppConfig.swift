@@ -14,6 +14,10 @@ enum AppConfig {
     /// Hands-free conversation ends after this many turns, so it never keeps her chatting.
     static let maxTurns = 6
 
+    /// April's Cloudflare Worker. Used unless another address is saved in Parent setup.
+    /// Not a secret: the Worker rejects anyone without the app password.
+    static let defaultWorkerURL = "https://bbbs-worker.aprkim.workers.dev"
+
     /// Live OpenAI voice, parent-speaks mode only: a grown-up asks, the child listens.
     /// The child must not talk to it until OpenAI approves Zero Data Retention.
     static let useRealtimeVoice = true

@@ -9,6 +9,11 @@ enum LocalSecrets {
     }
 
     static func get(_ key: Key) -> String {
+        let saved = read(key)
+        return saved.isEmpty && key == .workerURL ? AppConfig.defaultWorkerURL : saved
+    }
+
+    private static func read(_ key: Key) -> String {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrAccount as String: key.rawValue,

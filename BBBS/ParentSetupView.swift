@@ -8,6 +8,12 @@ struct ParentSetupView: View {
     @State private var appToken = LocalSecrets.get(.appToken)
     @State private var childName = LocalSecrets.get(.childName)
 
+    /// Cloudflare shows the address without "https://", so add it when it's missing.
+    private static func withScheme(_ address: String) -> String {
+        let trimmed = address.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty || trimmed.contains("://") ? trimmed : "https://" + trimmed
+    }
+
     var body: some View {
         NavigationStack {
             Form {
@@ -35,7 +41,7 @@ struct ParentSetupView: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
-                        LocalSecrets.set(workerURL, for: .workerURL)
+                        LocalSecrets.set(Self.withScheme(workerURL), for: .workerURL)
                         LocalSecrets.set(appToken, for: .appToken)
                         LocalSecrets.set(childName, for: .childName)
                         dismiss()

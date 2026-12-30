@@ -85,6 +85,19 @@ private struct ParentHomeView: View {
                 }
 
                 Section {
+                    TextField("Name or nickname (optional)", text: $childName)
+                        .onChange(of: childName) { _, value in LocalSecrets.set(value, for: .childName) }
+                    Toggle("The sheep can say it", isOn: Binding(
+                        get: { notes.note.sharesChildName ?? false },
+                        set: { notes.note.sharesChildName = $0 }
+                    ))
+                } header: {
+                    Text("Child's name")
+                } footer: {
+                    Text("When this is on, the name is sent to OpenAI with each conversation. A nickname works too. Turn it off or leave the name empty to send nothing.")
+                }
+
+                Section {
                     Stepper("Age: \(notes.note.age)", value: $notes.note.age, in: 2...12)
                     TextField("Languages (English, Korean)", text: $notes.note.languages)
                     TextField("Loves (dinosaurs, the moon)", text: $notes.note.loves, axis: .vertical)
@@ -107,14 +120,7 @@ private struct ParentHomeView: View {
                 } header: {
                     Text("The sheep remembers")
                 } footer: {
-                    Text("Saved on this phone. The sheep's name, age, languages, loves and these notes go to the AI with each conversation, so leave out names, school, address and health. Swipe left to delete.")
-                }
-
-                Section {
-                    TextField("Child's name (optional)", text: $childName)
-                        .onChange(of: childName) { _, value in LocalSecrets.set(value, for: .childName) }
-                } footer: {
-                    Text("Never sent from here. The app uses it to take the name out of your notes. It can't remove a name said out loud.")
+                    Text("Saved on this phone. The sheep's name, age, languages, loves and these notes go to the AI with each conversation, so leave out full names, school, address and health. Swipe left to delete.")
                 }
 
                 Section {
@@ -131,7 +137,7 @@ private struct ParentHomeView: View {
             .sheet(isPresented: $showServer) { ParentSetupView() }
             .alert("Forget everything?", isPresented: $confirmForget) {
                 Button("Forget", role: .destructive) {
-                    notes.note = ChildNote()
+                    notes.note = ChildNote(sharesChildName: true)
                     history.deleteAll()
                     childName = ""
                     LocalSecrets.set("", for: .childName)

@@ -53,7 +53,8 @@ function sameToken(a: string, b: string): boolean {
 }
 
 function buildUserMessage(req: AnswerRequest): string {
-  const childNote = cleanNote(req.note);
+  // This path never uses the real name: the model writes {child} and the phone fills it in.
+  const { childName: _unused, ...childNote } = cleanNote(req.note);
   return `<child_note>\n${JSON.stringify(childNote)}\n</child_note>\n\n<question>\n${clip(req.question, 500)}\n</question>`;
 }
 

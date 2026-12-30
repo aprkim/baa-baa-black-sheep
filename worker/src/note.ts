@@ -1,6 +1,8 @@
 /** The family's note about the child and the sheep. Used for one request, never stored or logged. */
 export type ChildNote = {
   sheepName: string;
+  /** Empty unless the parent chose to share it with the live voice. */
+  childName: string;
   age: number;
   languages: string[];
   loves: string[];
@@ -28,6 +30,7 @@ export function cleanNote(raw: unknown): ChildNote {
   const age = typeof basics.age === "number" && Number.isFinite(basics.age) ? Math.round(basics.age) : 4;
   return {
     sheepName: line(note.sheepName, 30),
+    childName: line(note.childName, 30),
     age: Math.min(12, Math.max(2, age)),
     languages: lines(basics.languages, 5, 30),
     loves: lines(basics.loves, 10, 40),

@@ -53,7 +53,7 @@ final class RealtimeVoice: ObservableObject {
         guard state == .connecting else { return } // ended while the permission prompt was up
         var request = URLRequest(url: url)
         request.setValue(LocalSecrets.get(.appToken), forHTTPHeaderField: "X-App-Token")
-        request.setValue(OutgoingNote(ChildNoteStore.shared.note).headerValue, forHTTPHeaderField: "X-Child-Note")
+        request.setValue(OutgoingNote(ChildNoteStore.shared.note, forLiveVoice: true).headerValue, forHTTPHeaderField: "X-Child-Note")
         transcript = TranscriptBuilder()
         let task = URLSession.shared.webSocketTask(with: request)
         socket = task

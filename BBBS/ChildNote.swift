@@ -13,6 +13,9 @@ struct ChildNote: Codable, Equatable {
     var languages = ""
     var loves = ""
     var facts: [Fact] = []
+    /// Whether the live voice may use the child's name, which means sending it to OpenAI.
+    /// Missing in notes saved before this existed, when the app promised never to send the name.
+    var sharesChildName: Bool?
 
     static let maxFacts = 10
 }
@@ -28,7 +31,13 @@ final class ChildNoteStore: ObservableObject {
     }
 
     private init() {
-        note = LocalFile.load(ChildNote.self, from: Self.file) ?? ChildNote()
+        var saved = LocalFile.load(ChildNote.self, from: Self.file) ?? ChildNote()
+        if saved.sharesChildName == nil {
+            // A name typed under the old promise stays private until the parent turns this on.
+            saved.sharesChildName = LocalSecrets.get(.childName).isEmpty
+        }
+        note = saved
+        LocalFile.save(saved, to: Self.file)
     }
 }
 
@@ -41,11 +50,16 @@ struct OutgoingNote: Encodable {
     }
 
     let sheepName: String
+    /// Left out unless the parent shares it with the live voice.
+    let childName: String?
     let basics: Basics
     let facts: [String]
     let recent: [RecentItem]
 
-    init(_ note: ChildNote, recent: [RecentItem] = []) {
+    /// Only the live voice needs the real name. The text path writes {child}, filled in on the phone.
+    init(_ note: ChildNote, recent: [RecentItem] = [], forLiveVoice: Bool = false) {
+        let child = LocalSecrets.get(.childName)
+        childName = forLiveVoice && note.sharesChildName == true && !child.isEmpty ? child : nil
         let name = note.sheepName.trimmingCharacters(in: .whitespacesAndNewlines)
         // If the sheep was given the child's own name, don't send it at all.
         sheepName = Privacy.scrub(name) == name ? name : ""

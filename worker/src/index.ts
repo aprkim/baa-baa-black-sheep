@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { DurableObject } from "cloudflare:workers";
+import { cleanNote, clip, noteFromHeader } from "./note";
 import { SYSTEM_PROMPT } from "./prompt";
 import { relayRealtime } from "./realtime";
 
@@ -22,13 +23,7 @@ export class DailyCounter extends DurableObject {
   }
 }
 
-type RecentItem = { question: string; answer: string };
-type ChildNote = {
-  basics?: { age?: number; languages?: string[]; loves?: string[] };
-  recent?: RecentItem[];
-  interests?: string[];
-};
-type AnswerRequest = { question: string; note?: ChildNote };
+type AnswerRequest = { question: string; note?: unknown };
 
 const ANSWER_SCHEMA = {
   type: "object",
@@ -57,24 +52,8 @@ function sameToken(a: string, b: string): boolean {
   return diff === 0;
 }
 
-function clip(text: unknown, max: number): string {
-  return typeof text === "string" ? text.slice(0, max) : "";
-}
-
 function buildUserMessage(req: AnswerRequest): string {
-  const note = req.note ?? {};
-  const basics = note.basics ?? {};
-  const recent = (note.recent ?? []).slice(-10).map((r) => ({
-    question: clip(r.question, 300),
-    answer: clip(r.answer, 600),
-  }));
-  const childNote = {
-    age: typeof basics.age === "number" ? basics.age : undefined,
-    languages: (basics.languages ?? []).slice(0, 5).map((s) => clip(s, 30)),
-    loves: (basics.loves ?? []).slice(0, 10).map((s) => clip(s, 40)),
-    interests: (note.interests ?? []).slice(0, 20).map((s) => clip(s, 40)),
-    recent,
-  };
+  const childNote = cleanNote(req.note);
   return `<child_note>\n${JSON.stringify(childNote)}\n</child_note>\n\n<question>\n${clip(req.question, 500)}\n</question>`;
 }
 
@@ -113,7 +92,9 @@ export default {
     const allowed = await counter.hit(day, Number(env.DAILY_LIMIT) || 150);
     if (!allowed) return json({ error: "daily_limit" }, 429);
 
-    if (isRealtime) return relayRealtime(openAIKey);
+    if (isRealtime) {
+      return relayRealtime(openAIKey, noteFromHeader(request.headers.get("x-child-note")));
+    }
 
     let body: AnswerRequest;
     try {

@@ -4,7 +4,7 @@ import AVFoundation
 /// Parent-speaks mode: a grown-up asks, the child listens. The child must not talk to it
 /// until OpenAI approves Zero Data Retention. The open mic streams everything it hears,
 /// so it only starts on a tap and closes after a short silence.
-/// Audio is streamed, never written to disk.
+/// Audio is streamed, never written to disk. The words are saved as text on this phone.
 @MainActor
 final class RealtimeVoice: ObservableObject {
     enum State: Equatable {
@@ -29,6 +29,7 @@ final class RealtimeVoice: ObservableObject {
     private var playbackRound = 0
     /// After an interruption, drop leftover audio of the old answer until the next one begins.
     private var ignoreAudio = false
+    private var transcript = TranscriptBuilder()
 
     var isActive: Bool {
         switch state {
@@ -52,6 +53,8 @@ final class RealtimeVoice: ObservableObject {
         guard state == .connecting else { return } // ended while the permission prompt was up
         var request = URLRequest(url: url)
         request.setValue(LocalSecrets.get(.appToken), forHTTPHeaderField: "X-App-Token")
+        request.setValue(OutgoingNote(ChildNoteStore.shared.note).headerValue, forHTTPHeaderField: "X-Child-Note")
+        transcript = TranscriptBuilder()
         let task = URLSession.shared.webSocketTask(with: request)
         socket = task
         task.resume()
@@ -195,6 +198,9 @@ final class RealtimeVoice: ObservableObject {
         guard let data = text.data(using: .utf8),
               let event = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               let type = event["type"] as? String else { return }
+        if let conversation = transcript.handle(type, event) {
+            ConversationStore.shared.save(conversation)
+        }
         switch type {
         case "session.updated":
             openMicrophone()

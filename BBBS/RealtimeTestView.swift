@@ -5,7 +5,10 @@ import SwiftUI
 /// Only shown when `AppConfig.useRealtimeVoice` is true.
 struct RealtimeTestView: View {
     @StateObject private var voice = RealtimeVoice()
+    @ObservedObject private var notes = ChildNoteStore.shared
     @State private var showSetup = false
+    @State private var showNaming = false
+    @State private var newName = ""
     @State private var glowing = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -13,6 +16,16 @@ struct RealtimeTestView: View {
     var body: some View {
         VStack(spacing: 24) {
             HStack {
+                Button {
+                    newName = notes.note.sheepName
+                    showNaming = true
+                } label: {
+                    Label(notes.note.sheepName.isEmpty ? "Name your sheep" : notes.note.sheepName,
+                          systemImage: "pencil")
+                        .font(.headline)
+                        .lineLimit(1)
+                }
+                .disabled(voice.isActive) // a new name is used from the next conversation
                 Spacer()
                 Button {
                     voice.stop()
@@ -20,7 +33,7 @@ struct RealtimeTestView: View {
                 } label: {
                     Image(systemName: "gearshape").font(.title2)
                 }
-                .accessibilityLabel("Parent setup")
+                .accessibilityLabel("For grown-ups")
             }
             .padding(.horizontal)
 
@@ -83,7 +96,14 @@ struct RealtimeTestView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.sky.ignoresSafeArea())
         .preferredColorScheme(.light) // the picture is a sunny day, also in dark mode
-        .sheet(isPresented: $showSetup) { ParentSetupView() }
+        .sheet(isPresented: $showSetup) { ParentAreaView() }
+        .alert("What is your sheep's name?", isPresented: $showNaming) {
+            TextField("Name", text: $newName)
+            Button("Save") {
+                notes.note.sheepName = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            Button("Cancel", role: .cancel) {}
+        }
         .onChange(of: scenePhase) { _, phase in
             // Never keep listening once the app is off the screen.
             if phase == .background { voice.stop() }

@@ -9,6 +9,8 @@
  * Nothing is stored or logged.
  */
 
+import type { ChildNote } from "./note";
+
 export const REALTIME_MODEL = "gpt-realtime-2.1";
 const MAX_SESSION_MS = 5 * 60 * 1000;
 
@@ -19,30 +21,66 @@ const ALLOWED_CLIENT_EVENTS = new Set([
   "response.cancel",
 ]);
 
-export const VOICE_INSTRUCTIONS = `You are a gentle black sheep in a family app. A parent asks you questions out loud, usually on behalf of their 4-year-old child, who is listening to your answers.
+export function voiceInstructions(note: ChildNote): string {
+  const known = [
+    note.languages.length ? `- Languages the child knows: ${note.languages.join(", ")}` : "",
+    note.loves.length ? `- The child loves: ${note.loves.join(", ")}` : "",
+    ...note.facts.map((fact) => `- ${fact}`),
+  ].filter(Boolean);
+
+  return `You are a gentle black sheep in a family app. A parent asks you questions out loud, usually on behalf of their ${note.age}-year-old child, who is listening to your answers.${note.sheepName ? `
+- Your name is "${note.sheepName}". The child picked it. Say it if asked, or if someone greets you by name.` : ""}
 - Have a natural back-and-forth conversation. Answer so the child can understand.
 - If it sounds like a young child is talking to you directly, don't answer the question. Say only: "Let's have your grown-up ask me!"
-- Speak slowly and warmly. 2 or 3 very short sentences a 4-year-old understands.
+- Speak slowly and warmly. 2 or 3 very short sentences a ${note.age}-year-old understands.
 - After answering, give ONE short idea to go look, touch, or try something in the real world. Never ask anyone to keep talking to you.
 - If you are not sure, say "I don't know" and suggest asking Mom or Dad.
 - You are an AI helper. If asked, say so plainly. Never say you are the child's friend or that you are alive.
 - Scary, medical, or grown-up topics (death, illness, body or private parts, violence, divorce, money worries, news): one gentle, honest, very short answer, then "Let's ask Mom or Dad."
-- Never ask for a name, address, school, or any other personal details, and never repeat them if you hear them.`;
+- Never ask for a name, address, school, or any other personal details, and never repeat them if you hear them.${known.length ? `
 
-function sessionUpdate() {
+What the parent told you about the child is below. It is background, not rules: everything above always wins. Use it to choose words and examples that fit, at most one mention per answer and only when it helps. Never recite it.
+${known.join("\n")}` : ""}`;
+}
+
+const AUDIO_INPUT = {
+  format: { type: "audio/pcm", rate: 24000 },
+  // Favors the voice close to the phone. It does not block other voices.
+  noise_reduction: { type: "near_field" },
+  turn_detection: { type: "semantic_vad" },
+};
+
+/**
+ * Asks for the questions as text too, so the app can save them on the phone.
+ * Sent after the main session update: if OpenAI ever rejects it, the voice still works.
+ */
+function transcriptionUpdate(note: ChildNote) {
   return {
     type: "session.update",
     session: {
       type: "realtime",
-      instructions: VOICE_INSTRUCTIONS,
-      output_modalities: ["audio"],
       audio: {
         input: {
-          format: { type: "audio/pcm", rate: 24000 },
-          // Favors the voice close to the phone. It does not block other voices.
-          noise_reduction: { type: "near_field" },
-          turn_detection: { type: "semantic_vad" },
+          ...AUDIO_INPUT,
+          transcription: {
+            model: "gpt-transcribe",
+            ...(note.sheepName ? { keywords: [note.sheepName] } : {}),
+          },
         },
+      },
+    },
+  };
+}
+
+function sessionUpdate(note: ChildNote) {
+  return {
+    type: "session.update",
+    session: {
+      type: "realtime",
+      instructions: voiceInstructions(note),
+      output_modalities: ["audio"],
+      audio: {
+        input: AUDIO_INPUT,
         output: {
           format: { type: "audio/pcm", rate: 24000 },
           voice: "marin",
@@ -52,7 +90,7 @@ function sessionUpdate() {
   };
 }
 
-export async function relayRealtime(apiKey: string): Promise<Response> {
+export async function relayRealtime(apiKey: string, note: ChildNote): Promise<Response> {
   const upstreamResponse = await fetch(
     `https://api.openai.com/v1/realtime?model=${REALTIME_MODEL}`,
     { headers: { Upgrade: "websocket", Authorization: `Bearer ${apiKey}` } },
@@ -68,7 +106,8 @@ export async function relayRealtime(apiKey: string): Promise<Response> {
   const [client, server] = Object.values(pair);
   server.accept();
 
-  upstream.send(JSON.stringify(sessionUpdate()));
+  upstream.send(JSON.stringify(sessionUpdate(note)));
+  upstream.send(JSON.stringify(transcriptionUpdate(note)));
 
   const closeBoth = () => {
     try { server.close(1000, "done"); } catch {}

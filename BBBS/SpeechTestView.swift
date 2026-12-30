@@ -71,7 +71,7 @@ struct SpeechTestView: View {
             .listStyle(.insetGrouped)
         }
         .sheet(isPresented: $showSetup) {
-            ParentSetupView()
+            ParentAreaView()
         }
     }
 

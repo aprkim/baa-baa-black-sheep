@@ -1,12 +1,11 @@
 import SwiftUI
 
-/// One-time parent setup: where the Worker is, its password, and (optionally) her name.
+/// One-time parent setup: where the Worker is and its password.
 /// Everything here is stored in this phone's Keychain only.
 struct ParentSetupView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var workerURL = LocalSecrets.get(.workerURL)
     @State private var appToken = LocalSecrets.get(.appToken)
-    @State private var childName = LocalSecrets.get(.childName)
 
     /// Cloudflare shows the address without "https://", so add it when it's missing.
     private static func withScheme(_ address: String) -> String {
@@ -28,13 +27,8 @@ struct ParentSetupView: View {
                 } footer: {
                     Text("The same app password you saved in Cloudflare as APP_TOKEN.")
                 }
-                Section {
-                    TextField("Her name (optional)", text: $childName)
-                } footer: {
-                    Text("Stays on this phone. It is removed before anything is sent and only added back when the sheep speaks.")
-                }
             }
-            .navigationTitle("Parent setup")
+            .navigationTitle("Answer server")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
@@ -43,7 +37,6 @@ struct ParentSetupView: View {
                     Button("Save") {
                         LocalSecrets.set(Self.withScheme(workerURL), for: .workerURL)
                         LocalSecrets.set(appToken, for: .appToken)
-                        LocalSecrets.set(childName, for: .childName)
                         dismiss()
                     }
                 }

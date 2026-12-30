@@ -26,7 +26,7 @@ Private, family only. No accounts, payments, audio recordings, or App Store rele
 
 ## Not now (push back if April asks early)
 
-Naming the sheep, choosing voices, weekly report, accounts, payments, App Store release.
+Choosing voices, weekly report, accounts, payments, App Store release.
 
 ## Build order
 
@@ -48,6 +48,11 @@ Do not start a step until the STOP before it is cleared by April.
   - Hold-to-talk was rejected by April (too hard). One tap starts, another tap ends.
   - No red on the screen (April, 2026-12-29: not friendly for a child). Use the icon colors (`Palette`): the mic being live shows as a glowing sun button plus a "Microphone is ON" badge.
   - How live voice works: the app opens a WebSocket to the Worker's `GET /realtime` (X-App-Token); the Worker opens one to OpenAI (`gpt-realtime-2.1`) with `OPENAI_API_KEY`, sends the kid-safe `session.update` itself, and relays only audio/cancel events from the app, so the app can't change the instructions. Semantic VAD, voice processing (echo cancel), barge-in, mic opens only after `session.updated`, closes after 15 s of quiet, 5 min, a tap, or leaving the app. Name stripping can't apply to live audio, so the voice never asks for personal details.
+  - **Sheep name, child info, saved conversations (April, 2026-12-30: asked for these now, ahead of the build order):**
+    - The app sends `ChildNote` (sheep name, age, languages, loves, up to 10 facts April types) as base64 JSON in the `X-Child-Note` header of `/realtime`. The Worker cleans it (`note.ts`) and adds it to the instructions as background that never overrides the safety rules. `Privacy.scrub` takes listed name, phone, address and school names out first.
+    - Past conversations are **not** sent to the live voice while ZDR is pending. Only the typed note is.
+    - Questions come back as text through `gpt-transcribe`, turned on in a second `session.update` so a rejection can't break the voice. `TranscriptBuilder` matches them to answers by id.
+    - Conversations are text on the phone only (`ConversationStore`), with favorites. Parent area is behind a multiplication question.
 - The Worker lives in `worker/` (Cloudflare Workers, TypeScript). `POST /answer` with header `X-App-Token`; body `{question, note}`; returns the answer JSON below. Model `claude-opus-5-5`, effort `low`, server-side refusal fallback on.
 - Never send her name, school or location.
 

@@ -83,7 +83,7 @@ struct RealtimeTestView: View {
             VStack(spacing: 6) {
                 Text("Parent mode: you ask, your child listens")
                     .font(.subheadline.weight(.semibold))
-                Text("While the microphone is on, everything it hears goes to OpenAI, including a child talking nearby. Please don't say names, school or address.")
+                Text("While the microphone is on, everything it hears goes to OpenAI, including a child talking nearby. Please don't say last names, school or address.")
                     .font(.footnote)
             }
             .multilineTextAlignment(.center)

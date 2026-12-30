@@ -39,6 +39,7 @@ AI answers + child memory:
 - [x] OpenAI live voice: Worker relay (`/realtime`) + app client, back-and-forth, ON in parent-speaks mode; April confirmed it works on an iPhone (2026-12-29)
 - [x] Sheep name + child info (age, languages, loves, facts) saved on the phone and used by the live voice (code; needs Worker deploy + TestFlight)
 - [x] Live voice conversations saved as text on the phone, grouped by day, with favorites (code; same)
+- [x] Optional child name or nickname the live voice can say, with an on/off switch (needs a TestFlight build)
 - [x] Parent area behind a gate, with "Forget everything"
 - [ ] OpenAI ZDR approved (needs April)
 - [x] Worker connected to GitHub again (2026-12-30, root `worker`, no build command); merges to `main` should deploy it

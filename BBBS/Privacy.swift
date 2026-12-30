@@ -1,7 +1,7 @@
 import Foundation
 
-/// On-device privacy helpers. Her name never leaves the phone:
-/// it is swapped for {child} before sending and filled back in before speaking.
+/// On-device privacy helpers. Her name is swapped for {child} in saved and sent text and filled back in
+/// on the phone. The one exception is the live voice, if the parent shares the name (see OutgoingNote).
 enum Privacy {
     static let placeholder = "{child}"
 

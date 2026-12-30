@@ -50,11 +50,12 @@ Do not start a step until the STOP before it is cleared by April.
   - How live voice works: the app opens a WebSocket to the Worker's `GET /realtime` (X-App-Token); the Worker opens one to OpenAI (`gpt-realtime-2.1`) with `OPENAI_API_KEY`, sends the kid-safe `session.update` itself, and relays only audio/cancel events from the app, so the app can't change the instructions. Semantic VAD, voice processing (echo cancel), barge-in, mic opens only after `session.updated`, closes after 15 s of quiet, 5 min, a tap, or leaving the app. Name stripping can't apply to live audio, so the voice never asks for personal details.
   - **Sheep name, child info, saved conversations (April, 2026-12-30: asked for these now, ahead of the build order):**
     - The app sends `ChildNote` (sheep name, age, languages, loves, up to 10 facts April types) as base64 JSON in the `X-Child-Note` header of `/realtime`. The Worker cleans it (`note.ts`) and adds it to the instructions as background that never overrides the safety rules. `Privacy.scrub` takes listed name, phone, address and school names out first.
+    - **Child's name (April, 2026-12-30: the sheep should call her by name).** The parent area has a name field and a "The sheep can say it" switch. The live voice can only say a name OpenAI receives, so when the switch is on the name goes in `X-Child-Note`. Empty name or switch off sends nothing. A name typed before the switch existed stays off until April turns it on. A child's name is personal data under OpenAI's under-13 guidance, so recommend a nickname until ZDR is approved. `/answer` still uses `{child}` and never gets the name.
     - Past conversations are **not** sent to the live voice while ZDR is pending. Only the typed note is.
     - Questions come back as text through `gpt-transcribe`, turned on in a second `session.update` so a rejection can't break the voice. `TranscriptBuilder` matches them to answers by id.
     - Conversations are text on the phone only (`ConversationStore`), with favorites. Parent area is behind a multiplication question.
 - The Worker lives in `worker/` (Cloudflare Workers, TypeScript). `POST /answer` with header `X-App-Token`; body `{question, note}`; returns the answer JSON below. Model `claude-opus-5-5`, effort `low`, server-side refusal fallback on.
-- Never send her name, school or location.
+- Never send her school or location. Her name goes only to the live voice, and only when April shares it (below).
 
 ## Safety
 
@@ -85,7 +86,7 @@ The app keeps one small child note **on the device only** (a JSON file in Applic
 
 **Privacy rules**
 - The Worker is a pass-through. It must not store the note, the question or the answer: no KV/D1/R2 writes, no `console.log` of request or response bodies, and Workers Logs/observability must not capture bodies. (The daily limit counter stores only a count.)
-- **Never send her name.** Her name lives only in the app. Before sending, the app replaces her name with `{child}` in the question and in the recent history. The AI is told to write `{child}` whenever it would use her name. The app fills in the real name locally just before speaking and displaying. History is stored with `{child}`.
+- **Never send her name on the text path (`/answer`).** The live voice is the one exception, when April shares it (see AI above). Before sending, the app replaces her name with `{child}` in the question and in the recent history. The AI is told to write `{child}` whenever it would use her name. The app fills in the real name locally just before speaking and displaying. History is stored with `{child}`.
 - **Strip personal details before sending** (on device, after speech recognition, before the request leaves): known names (her name, plus names the parent lists: siblings, friends, teacher, school), phone numbers, street addresses, school names. Replace with neutral words like "a friend", "a school", "a phone number" so the question still makes sense. See the limits below.
 
 **How the AI uses memory**

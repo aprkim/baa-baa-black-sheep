@@ -91,7 +91,7 @@ The app keeps one small child note **on the device only** (a JSON file in Applic
 
 **How the AI uses memory**
 - At most one callback to memory per answer, and only when it helps the answer (for example, linking "why does it follow us?" to yesterday's moon question).
-- Never recite what it knows ("I remember you like dinosaurs, the moon, and…").
+- Never recite what it knows ("I remember you like dinosaurs, the moon, and…"). Exception: asked directly ("What do I like?"), it answers from the note (April, 2026-12-30).
 
 **Parent page** (behind the parent gate)
 - View, edit and delete every item: each basic, each saved Q&A, each interest (and candidates).

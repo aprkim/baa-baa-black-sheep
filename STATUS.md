@@ -6,7 +6,6 @@ _Last updated: 2026-12-30_
 
 - Finish TestFlight: Archive + TestFlight Internal Testing post-action on the Default workflow, then install Baa Baa from TestFlight.
 - Try it with her (~10 questions) and report how well it understood her. This clears the step 3 STOP.
-- Reconnect GitHub in Cloudflare (bbbs-worker > Settings > Builds): merges to `main` have not been deploying on their own. **Needed now:** until the Worker is deployed, the live voice ignores the sheep name and child info, and saved conversations have answers but no questions.
 - Start a new TestFlight build for the sheep name, child info and saved conversations.
 - OpenAI Zero Data Retention: requested 2026-12-17, not approved yet. Until then only April talks to the live voice; the child listens.
 
@@ -42,7 +41,7 @@ AI answers + child memory:
 - [x] Live voice conversations saved as text on the phone, grouped by day, with favorites (code; same)
 - [x] Parent area behind a gate, with "Forget everything"
 - [ ] OpenAI ZDR approved (needs April)
-- [ ] Worker deployed + secrets set (needs April)
+- [x] Worker connected to GitHub again (2026-12-30, root `worker`, no build command); merges to `main` should deploy it
 - [ ] Answers: 2–3 sentences for a 4-year-old + ONE off-screen follow-up; says it's an AI if asked; "I don't know" when unsure; never "your friend"
 - [ ] Scary/medical/grown-up topics: gentle, honest, short, then "let's ask Mom or Dad"
 - [ ] Auto category for saved questions

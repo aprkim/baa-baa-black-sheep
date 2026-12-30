@@ -4,6 +4,7 @@ _Last updated: 2026-12-30_
 
 ## Needs April
 
+- Child Safety Rules added to CLAUDE.md (2026-12-30). The current app and prompts do not fully follow them yet: approve the list of fixes before any code changes.
 - Finish TestFlight: Archive + TestFlight Internal Testing post-action on the Default workflow, then install Baa Baa from TestFlight.
 - Try it with her (~10 questions) and report how well it understood her. This clears the step 3 STOP.
 - Start a new TestFlight build for the sheep name, child info and saved conversations.
